@@ -1,0 +1,90 @@
+\documentclass[UTF8]{ctexart} % 使用 ctexart 文档类，内置中文支持
+\usepackage{amsmath} % 用于高级数学公式
+\usepackage{geometry} % 优化页面边距
+\geometry{a4paper, margin=1in}
+
+\begin{document}
+    
+    \title{基于直达波估计的 FMCW 雷达数字波束形成（DBF）中频校准研究方案}
+    \author{（卢云峰）}
+    \date{\today}
+    \maketitle
+    
+    \begin{abstract}
+        本研究提出一种新颖且高效的校准方法，旨在消除 $\text{FMCW}$ 雷达多通道接收机之间由于硬件和电缆不均导致的固定\textbf{时延} $\mathbf{t_i}$。该方法利用稳定的\textbf{内部耦合/直达波信号}估算时延，并通过在 $\text{ADC}$ 原始数据上进行\textbf{频率平移（中频校准）}来消除由此引起的系统误差，从而提高数字波束形成 ($\text{DBF}$) 的精度和鲁棒性。
+    \end{abstract}
+    
+    \section{理论基础与创新点}
+    
+    \subsection{误差的物理来源}
+    多通道 $\text{FMCW}$ 雷达的\textbf{数字波束形成 ($\text{DBF}$)} 性能受到接收机之间信号到达时间变化的影响。这些误差主要来自：
+    \begin{itemize}
+        \item \textbf{到达时延 ($t_{ai}$)}：信号到达天线阵列各单元的时间差。
+        \item \textbf{电缆时延 ($t_{ci}$)}：天线单元到接收机之间电缆长度不一致造成的时间差。
+    \end{itemize}
+    $\text{FMCW}$ 雷达的误差时延 $\mathbf{t_i}$（主要由 $t_{ci}$ 引起）会导致中频信号产生固定的频率偏移 $\mathbf{\omega_i = \alpha t_i}$，进而产生 $\mathbf{\varphi_i}$ 相位误差和幅度误差。
+    
+    \subsection{创新点：基于耦合信号估算固定时延}
+    本文创新性地使用\textbf{内部耦合信号}作为参考，\textbf{间接估算} $\text{TX}$ 通道间的\textbf{固定硬件时延} $\mathbf{t_i}$。这种方法比传统的外部校准更具工程实用性。
+    
+    \subsection{校准方法：频率平移（中频校准）}
+    本文采用数字中频校准方法，即对 $\text{ADC}$ 原始数据进行\textbf{频率平移} $-\omega_i$。这种方法能够同时消除 $\mathbf{\varphi_i}$ 相位误差和幅度误差。
+    
+    \section{关键公式与参数推导}
+    
+    \subsection{硬件时延 ($t_{ci}$) 估算}
+    我们假设\textbf{固定硬件失配} $\mathbf{\phi_{\text{HW}}}$ 主要由\textbf{电缆时延} $\mathbf{t_{ci}}$ 和\textbf{雷达射频起始频率} $\mathbf{\omega_0}$ 引起。
+    $$
+    \phi_{\text{HW}} = \phi_{\text{meas, coupling}} - \phi_{\text{theory, coupling}}
+    $$
+    反推出 $t_{ci}$ 的估算公式：
+    $$
+    t_{ci} = \frac{\phi_{\text{meas, coupling}} - \phi_{\text{theory, coupling}}}{\omega_{0}}
+    $$
+    其中：
+    \begin{itemize}
+        \item $\mathbf{\phi_{\text{meas, coupling}}}$：在 $\text{FFT}$ 低 $\text{Bin}$ 处测得的 $\text{TX}_i$ 通道相位。
+        \item $\mathbf{\phi_{\text{theory, coupling}}}$：阵列几何耦合路径的理论相位差（例如标准 $\lambda/2$ 线性阵列为 $\mathbf{180^\circ}$）。
+        \item $\mathbf{\omega_0}$：雷达射频起始角频率 $(\text{rad/s})$。
+    \end{itemize}
+    
+    \subsection{校正频率 ($\omega_i$) 计算}
+    根据 $t_{ci}$ 计算出其导致的固定频率偏移 $\mathbf{\omega_i}$：
+    $$
+    \omega_{i} = \alpha t_{ci}
+    $$
+    其中 $\mathbf{\alpha}$ 是调频斜率（Sweep Rate），$\alpha = 2\pi B/T$。
+    
+    \subsection{中频校准（频率平移）}
+    对每个通道 $i$ 的 $\text{ADC}$ 原始数据 $\mathbf{x_i(t)}$ 乘以一个线性相位项，实现频率 $-\omega_i$ 的平移：
+    $$
+    \mathbf{x_{i, \text{calibrated}}(t) = x_{i}(t) \cdot e^{-j\omega_{i}t}}
+    $$
+    校准后的数据 $\mathbf{x_{i, \text{calibrated}}(t)}$ 随后进行 $\text{DFT}$ 测距和 $\text{DBF}$ 测角。
+    
+    \section{实验验证步骤}
+    
+    \subsection{离线参数采集（校准阶段）}
+    \begin{enumerate}
+        \item \textbf{环境设置：} 将 $\text{FMCW}$ 雷达置于\textbf{空旷/暗室}环境，采集 $\text{ADC}$ 原始数据。
+        \item \textbf{时延估算：}
+        \begin{itemize}
+            \item 对数据进行 $\text{DFT}$ 测距，找到低 $\text{Bin}$ 处的\textbf{耦合峰值}。
+            \item 提取所有通道在该 $\text{Bin}$ 处的相位 $\mathbf{\phi_{\text{meas, coupling}}}$。
+            \item 代入公式，计算出 $\mathbf{t_{ci}}$ 和\textbf{校正频率平移量} $\mathbf{\omega_i}$。
+        \end{itemize}
+    \end{enumerate}
+    
+    \subsection{在线校准与性能验证（目标测试阶段）}
+    \begin{enumerate}
+        \item \textbf{校准实施：} 将计算出的 $\mathbf{\omega_i}$ 应用到 $\text{DSP}$ 代码中，对 $\text{TX1}$ 组的 $\text{ADC}$ 原始数据进行\textbf{频率平移}操作。
+        \item \textbf{目标测试：} 在雷达正前方放置一个\textbf{标准角反射器}作为目标，采集数据。
+        \item \textbf{性能对比分析：}
+        \begin{itemize}
+            \item \textbf{未校准 DBF：} 对原始数据进行测距、$\text{DBF}$ 测角。
+            \item \textbf{已校准 DBF：} 对\textbf{频率平移校准后的数据}进行测距、$\text{DBF}$ 测角。
+        \end{itemize}
+        \item \textbf{结果量化：} 对比两者的波束形成响应图，量化校准后的性能提升，包括：\textbf{旁瓣电平 ($\text{SLL}$) 抑制比}、\textbf{波束宽度}和\textbf{波束偏斜}的改善。
+    \end{enumerate}
+    
+\end{document}
